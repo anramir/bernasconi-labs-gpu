@@ -1,0 +1,28 @@
+# Compiled CUDA binaries
+/solver_labs_gpu
+/solver_labs_v2
+/solver_mts_clean
+/solver_pq_gpu
+/solver_sokol_skew
+
+# Python & Lean build caches
+__pycache__/
+*.py[cod]
+lean_formal/.lake/
+
+# Large cached external seed tables & intermediate staging/archive outputs
+seeds/
+data/
+paper_render.html
+arxiv_bundle.tar.gz
+staging_drafts/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+.DS_Store

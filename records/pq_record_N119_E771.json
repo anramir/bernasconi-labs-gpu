@@ -1,0 +1,18 @@
+{
+  "label": "pq_N119",
+  "N": 119,
+  "E": 771,
+  "MF": 9.183528,
+  "BKV_2025": 787,
+  "is_new_record": true,
+  "hex": "D1F83D535D31BB2CDCB4F395EF2004",
+  "canonical_d4_hex": "155CBA06CB0F233CEE4C20C02D6A42",
+  "skew_deviation_d": 21,
+  "bitstring": "11010001111110000011110101010011010111010011000110111011001011001101110010110100111100111001010111101111001000000000010",
+  "d4_hamming_vs_arxiv": 51,
+  "unique_states": 569162355,
+  "neighbor_evals": 50356151820,
+  "elapsed_s": 60.0,
+  "delta_E": -16,
+  "old_MF": 8.996823
+}

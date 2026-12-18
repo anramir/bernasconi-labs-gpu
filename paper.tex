@@ -1,0 +1,139 @@
+\documentclass[11pt,twocolumn]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\title{\textbf{Four Formally Verified World Records and Cross-Length Basin Coherence in the Bernasconi (LABS) Spin-Glass Model on Unified-Memory Grace Blackwell GPUs}}
+\author{Andr\'es Ram\'irez \\ \small Independent Researcher}
+\date{December 18, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Minimizing the aperiodic autocorrelation energy $E_N(S) = \sum_{k=1}^{N-1} C_k^2(S)$ of binary sequences $S \in \{-1,+1\}^N$---the deterministic one-dimensional Bernasconi Ising spin-glass with four-body interactions, also known as the Low Autocorrelation Binary Sequences (LABS) problem---remains exhaustively solved only up to $N = 66$. Recently, Zhang et al.\ (\texttt{arXiv:2504.00987v2}) introduced a GPU memetic tabu solver on an NVIDIA A100 and reported 16 improved Best-Known Values (BKVs) across $N \in [92, 120]$. Here we present four complementary CUDA architectures tailored to the NVIDIA GB10 (\texttt{sm\_121a}, 48 SMs, 128\,GB LPDDR5X unified memory): (i) a bank-conflict-free memetic tabu solver that eliminates the traditional quadratic \texttt{tableC} matrix ($<1.5$\,KB shared memory/block), reaching $4.72$--$5.14$\,Geval/s and beating the A100 median time-to-solution on $N = 68$ ($4.30$\,s vs.\ $5.15$\,s); (ii) an ablation demonstrating that $D_4$-aligned crossover reduces diversity and degrades $N=68$ median TTS ($19.21$\,s vs.\ $28.57$\,s); (iii) a unified-memory GPU-batched priority-queue basin flooder backed by a $16$\,GB ($2^{31}$-slot) on-GPU lock-free hash table exploring $8.89 \times 10^9$ unique 4-fold states across $N \in [92, 120]$; and (iv) an even-lag-only skew-symmetric parallel self-avoiding walk solver (\texttt{SOKOL\_SKEW}) solving $L=119$ ($E=835$) in $1.36$\,s and $L=123$ ($E=893$) in $20.51$\,s from random starts. Exploiting cross-length boundary coherence between adjacent non-skew-symmetric funnels, we discover and formally verify in Lean~4 (\texttt{v4.34.1}) four new world-record sequences strictly improving Table~II of Zhang et al.: $N=108$ ($E=666 < 670$, $F=8.7568$), $N=114$ ($E=761 < 777$, $F=8.5388$), $N=118$ ($E=799 < 807$, $F=8.7134$), and $N=119$ ($E=771 < 787$, $F=9.1835$, $64$ units below the skew-symmetric optimum $835$).
+\end{abstract}
+
+\section{Introduction}
+Given a binary spin chain $S = (s_0, s_1, \dots, s_{N-1}) \in \{-1, +1\}^N$, the $k$-th aperiodic autocorrelation and Bernasconi Hamiltonian are defined by
+\begin{equation}
+C_k(S) = \sum_{i=0}^{N-1-k} s_i s_{i+k}, \qquad E_N(S) = \sum_{k=1}^{N-1} C_k^2(S),
+\end{equation}
+with Golay's merit factor $F_N(S) = N^2 / (2 E_N(S))$~\cite{golay1977,bernasconi1987}. Expanding $E_N(S)$ reveals $\mathcal{O}(N^2)$ two-body and $\mathcal{O}(N^3)$ four-body long-range couplings without quenched disorder, producing a ``golf-course'' energy landscape with exponentially many local traps surrounding narrow isolated ground-state wells~\cite{mertens1996,packebusch2016}. Exact branch-and-bound certificates cover unrestricted sequences only up to $N = 66$ (and odd skew-symmetric sequences up to $L = 119$)~\cite{packebusch2016}.
+
+Recent progress relies heavily on GPU parallelism: \texttt{sokol\_skew} (\texttt{arXiv:2210.15962}) accelerated skew-symmetric self-avoiding walks (SAWs) by $387\times$~\cite{boskovic2022}; dual-step priority-queue refinement (\texttt{arXiv:2409.07222}) and Thompson-sampling partition search (\texttt{arXiv:2607.09688}) pushed long sequences beyond $L=450$~\cite{psenicnik2024,psenicnik2026}; and Zhang et al.\ (\texttt{arXiv:2504.00987v2}) parallelized memetic tabu search on an A100 GPU to break 16 records in $N \in [92, 120]$, showing that five odd lengths ($\{99, 107, 109, 113, 119\}$) beat their provably optimal skew-symmetric counterparts~\cite{zhang2025}.
+
+In this work we report four new world records in $[92, 120]$ that strictly lower the energies in~\cite{zhang2025} and open BeatArXiv scoreboards, examine why fixed-$N$ priority-queue flooding stalls at Hamming radius $5$--$6$ despite exploring nearly $9$ billion unique states, benchmark and ablate zero-\texttt{tableC} CUDA kernels on an NVIDIA GB10, and certify every witness in Lean~4.
+
+\section{Zero-\texttt{tableC} CUDA Architecture on Grace Blackwell}
+Classical CPU/GPU memetic tabu implementations store an $\binom{N}{2}$-bit upper-triangular interaction matrix \texttt{tableC} alongside \texttt{vectorC} in shared memory to update neighborhoods in $\mathcal{O}(N)$~\cite{zhang2025}. On our NVIDIA GB10 (\texttt{sm\_121a}, 48 SMs, 128\,GB LPDDR5X unified memory), eliminating \texttt{tableC} and storing only a zero-padded spin vector $s_{\mathrm{pad}}[3N_{\max}]$ (\texttt{int8\_t}) and $C[N_{\max}]$ (\texttt{int16\_t}) cuts shared-memory footprint to $<1.5$\,KB per block (for $N \le 128$), unlocking full SM occupancy ($768$--$1536$ concurrent blocks) without bank conflicts.
+
+For thread $p \in \{0, \dots, N-1\}$, letting $v_{p,k} = s_{\mathrm{pad}}[p-k] + s_{\mathrm{pad}}[p+k]$, the exact single-flip energy change is computed branchlessly as
+\begin{equation}
+\Delta E(p) = 4 \sum_{k=1}^{N-1} v_{p,k}\bigl(v_{p,k} - s_p C_k\bigr),
+\end{equation}
+followed by an $\mathcal{O}(1)$ parallel update $C_k \leftarrow C_k - 2 s_{p^*} v_{p^*,k}$ across all $N-1$ lags. For 2-flip descent on $(i < j)$, all $\binom{N}{2}$ pairs are evaluated using
+\begin{align}
+\Delta C_k(i,j) &= -2\bigl(s_i v_{i,k} + s_j v_{j,k}\bigr) + 4 s_i s_j \delta_{k,\,j-i}, \nonumber \\
+\Delta E(i,j) &= \sum_{k=1}^{N-1} \Delta C_k \bigl(2 C_k + \Delta C_k\bigr).
+\end{align}
+
+We implemented four solvers, each verified via on-GPU self-tests against brute-force sums ($0$ errors across $5{,}000$ single-flips, $2{,}500$ 2-flips, structural moves, and odd-lag vanishing):
+\begin{enumerate}
+    \item \texttt{solver\_labs\_gpu} (V1) \& \texttt{solver\_labs\_v2} (V2): island memetic tabu search with deep $4N$ tabu bursts, 2-flip polishing, cross-length seeds, and physical \textit{shift-indel} perturbations ($4.14$--$5.14$\,Geval/s).
+    \item \texttt{solver\_mts\_clean}: purely independent islands ($K=100$, random replacement, 1-point crossover) with an explicit \texttt{--d4-align 0|1} ablation switch ($4.98$\,Geval/s).
+    \item \texttt{solver\_pq\_gpu}: unified-memory GPU priority-queue flooding using fast 4-fold symmetry normalization ($s_0 = s_1 = +1$), an $O(1)$ energy-bucketed host queue (up to $24\text{M}$ entries), and a $16.00$\,GB ($2^{31}$-slot) lock-free on-GPU SplitMix64 hash table with parallel 12-move circular rotation and boundary indel expansions.
+    \item \texttt{solver\_sokol\_skew}: odd-length ($L = 2D - 1 \le 255$) skew-symmetric SAW engine storing only the $D-1$ even lags $C_{2m}$ (since $C_{2r+1} \equiv 0$) and a $2$\,KB shared-memory Bloom filter with Zobrist hashing ($2.70$\,Geval/s at $L=123$, $1.60$\,Geval/s at $L=237$).
+\end{enumerate}
+
+\section{Four New World Records and Cross-Length Funnel Coherence}
+Generating candidate boundaries via single-bit endpoint/rotated deletions (\texttt{Del}), insertions (\texttt{Ins}), two-bit extensions (\texttt{Ins2}), and rotated Legendre sequences (\texttt{build\_seeds.py}), followed by GPU basin flooding (\texttt{run\_cascade.py}, \texttt{run\_pq\_hunt.py}), produced four verified improvements strictly below Table~II of~\cite{zhang2025} (Table~\ref{tab:records} and Fig.~\ref{fig1}--\ref{fig2}).
+
+\begin{table*}[t]
+\centering
+\caption{Verified new LABS world records strictly improving Zhang et al.\ (\texttt{arXiv:2504.00987v2}). $d(S)$ is skew-deviation from Eq.~(9) of~\cite{zhang2025}; $d_{\text{Ham}}^{D_4}$ is minimum Hamming distance under the 8-element symmetry group $D_4$ to the previous Table~II witness.}
+\label{tab:records}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrrrll@{}}
+\toprule
+$N$ & Old $E$ & \textbf{New $E$} & $\Delta E$ & Old $F_N$ & \textbf{New $F_N$} & $d(S)$ & $d_{\text{Ham}}^{D_4}$ & Origin & Witness Hex (MSB-aligned) \\
+\midrule
+108 & 670 & \textbf{666} & $-4$ & 8.7045 & \textbf{8.7568} & 15 & 51 & $\mathrm{Del}_0(109)$ & \texttt{B4C4A699F7622972947D7C77C3F} \\
+114 & 777 & \textbf{761} & $-16$ & 8.3629 & \textbf{8.5388} & 12 & 44 & $\mathrm{Ins2}_L(112)$ & \texttt{68125A924FEBB3322BF0F5439CE3C} \\
+118 & 807 & \textbf{799} & $-8$ & 8.6270 & \textbf{8.7134} & 15 & 55 & $\mathrm{Del}_0(119)$ & \texttt{03E0401BBA57189CCA9C3159534D34} \\
+119 & 787 & \textbf{771} & $-16$ & 8.9968 & \textbf{9.1835} & 20$^\dagger$ & 51 & $\mathrm{Del}_{\text{end}}(120)$ & \texttt{84AD68060864EE7989E1A6C0BA7550} \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+\footnotesize $^\dagger$ For $N=119$, the 4-fold normalized representative \texttt{D1F83D535D31BB2CDCB4F395EF2004} has $d(S)=21$, illustrating that Eq.~(9) of~\cite{zhang2025} is not strictly invariant under alternating-sign transformation $s_i \mapsto (-1)^i s_i$.
+\end{table*}
+
+Two physical observations stand out. First, at $N=119$ our witness achieves $E = 771$ ($F_{119} = 9.1835$), which is $16$ units below Zhang et al.'s $787$ and $64$ units below the provably optimal skew-symmetric energy $835$ ($d(S)=20$), making it the highest merit factor known for any $N > 103$. Second, the four improved sequences sit at large $D_4$ Hamming distance ($44$--$55$ flips, $\approx N/2$) from the previous champions at the same length $N$, yet lie within $1$--$2$ boundary edits of champions at $N \pm 1, N \pm 2$. Fixed-$N$ tabu trajectories fail to cross the $45$-bit barrier, whereas cross-length boundary perturbations tunnel directly between non-skew-symmetric funnels.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig1_merit_factor_records.png}
+  \caption{Merit factor comparison across all 16 Table~II instances ($N \in [92, 120]$), highlighting the four new Lean~4 verified records.}
+  \label{fig1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_autocorrelation_spectra.png}
+  \caption{Exact squared autocorrelation spectra $C_k^2(S)$ comparing our four new records against prior Table~II witnesses.}
+  \label{fig2}
+\end{figure}
+
+\section{Benchmarks, Ablations, and Structural Barriers}
+Figure~\ref{fig3} summarizes GB10 time-to-solution (TTS) benchmarks and controlled ablations on $N=68$ ($E=250$) across 5 seeds:
+\begin{itemize}
+    \item \textbf{N=66 \& N=68 Benchmarks:} On $N=66$ ($E=257$, 768 blocks), V1 solved 4/5 seeds within $25$\,s (median $4.64$\,s). On $N=68$ ($E=250$, 768 blocks), V1 solved 5/5 seeds in $[1.42, 2.84, 4.30, 13.49, 16.74]$\,s (median \textbf{4.30\,s}, $\approx 4.33$\,Geval/s), improving over the $5.15$\,s NVIDIA A100 median reported in~\cite{zhang2025}.
+    \item \textbf{$D_4$ Alignment Ablation:} On clean independent MTS (\texttt{blocks=1536, K=100}), standard 1-point crossover (\texttt{--d4-align 0}) solved 5/5 seeds with median $19.21$\,s ($4.98$\,Geval/s), whereas $D_4$-aligning parent~2 to parent~1 before crossover (\texttt{--d4-align 1}) dropped to 3/5 solved within $30$\,s (median $28.57$\,s). Enforcing symmetry alignment accelerates premature diversity collapse.
+    \item \textbf{Unified-Memory PQ Flooding Limits:} Across all 16 Table~II lengths ($60$\,s each, $16$\,GB GPU hash table), \texttt{PQ\_GPU} flooded $438.6\text{M}$--$586.7\text{M}$ unique states per length ($8.89 \times 10^9$ total states, Fig.~\ref{fig4}). Measuring 1-flip neighborhoods around $N=116$ ($E=802$) and $N=123$ ($E=893$) explains why no purely local record emerged from flooding: 1-flip neighbors incur energy penalties of $+68$ to $+724$ (median $+412$) at $N=116$ and $+200$ to $+656$ (median $+408$) at $N=123$. Even $586\text{M}$ unique states cannot exhaustively exit Hamming radius $5$--$6$ ($\binom{120}{6} > 3.6 \times 10^9$).
+    \item \textbf{Skew-Symmetric GPU SAW Scaling:} \texttt{SOKOL\_SKEW} solved $L=119$ ($E=835$) in $1.36$\,s and $L=123$ ($E=893$) in $20.51$\,s from random initializations ($2.70$\,Geval/s), confirming correct $C_{2m}$ dynamics. At $L \in \{231, 237, 241, 243, 245, 247\}$ ($90$--$120$\,s runs, $1.60$\,Geval/s), unconstrained skew SAW reached $E=3758$--$4379$ ($F=6.95$--$7.47$) without reaching~\cite{boskovic2022} Table~7 values, consistent with the $\sim 1.16^L$ scaling wall that motivates restriction-class partitioning in~\cite{psenicnik2026}.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig3_gb10_ablation.png}
+  \caption{(a) Five-seed $N=68$ TTS benchmark and $D_4$-alignment ablation vs.\ A100~\cite{zhang2025}. (b) Sustained GB10 CUDA throughput.}
+  \label{fig3}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig4_pq_basin_flooding.png}
+  \caption{Unique 4-fold states flooded in $60$\,s per length ($8.89\text{B}$ total) using a $16$\,GB GPU hash table, alongside $d_{\text{Ham}}^{D_4}$.}
+  \label{fig4}
+\end{figure}
+
+\section{Formal Verification in Lean 4}
+To eliminate floating-point or off-by-one transcription risks, we formalized all definitions (\texttt{spin}, \texttt{autocorr}, \texttt{labsEnergy}, \texttt{isSkewSymmetric}) and all eight witnesses (the 4 new world records plus \texttt{bench66}, \texttt{bench68}, \texttt{skew119}, \texttt{skew123}) in pure Lean~4 core (\texttt{leanprover/lean4:v4.34.1}, zero external dependencies) in \texttt{lean\_formal/BernasconiRecords.lean}. Kernel \texttt{decide} hits \texttt{maxRecDepth} on $\mathcal{O}(N^2)$ reductions ($\approx 7{,}000$ integer operations at $N=119$), so all theorems are discharged via compiled \texttt{native\_decide} and audited with \texttt{\#print axioms}, confirming dependence solely on \texttt{propext}, \texttt{Quot.sound}, and Lean's native evaluation axiom (\texttt{lake build --wfail} passes with 0 errors and 0 warnings).
+
+\section*{Code Availability and Acknowledgments}
+All CUDA solvers, exact Python verifiers, experimental logs, publication figures, and Lean~4 proofs are publicly available at \url{https://github.com/anramir/bernasconi-labs-gpu} (source code licensed under Apache-2.0; manuscript, figures, and sequence witnesses under CC-BY-4.0). Search orchestration, CUDA prototyping, and Lean~4 formalization workflows were developed using Antigravity together with custom CUDA and Lean~4 tooling on an NVIDIA GB10 workstation. We gratefully acknowledge the baseline sequence witnesses published by Zhang et al.~(\texttt{arXiv:2504.00987v2}), the \texttt{borkob/git\_labs} archive, and BeatArXiv's open deterministic verifiers.
+
+\begin{thebibliography}{9}
+\bibitem{golay1977} M.~J.~E.~Golay, IEEE Trans.\ Inf.\ Theory \textbf{23}, 43 (1977).
+\bibitem{bernasconi1987} J.~Bernasconi, J.\ Physique \textbf{48}, 559 (1987).
+\bibitem{mertens1996} S.~Mertens, J.\ Phys.\ A \textbf{29}, L473 (1996).
+\bibitem{packebusch2016} T.~Packebusch and S.~Mertens, J.\ Phys.\ A \textbf{49}, 165001 (2016).
+\bibitem{boskovic2022} B.~Bo\v{s}kovi\'c, J.~Herzog, and J.~Brest, \texttt{arXiv:2210.15962} (2022).
+\bibitem{psenicnik2024} B.~P\v{s}eni\v{c}nik, R.~Mlinari\v{c}, J.~Brest, and B.~Bo\v{s}kovi\'c, \texttt{arXiv:2409.07222} (2024).
+\bibitem{zhang2025} Z.~Zhang, J.~Shen, N.~Kumar, and M.~Pistoia, \texttt{arXiv:2504.00987v2} (2025).
+\bibitem{psenicnik2026} B.~P\v{s}eni\v{c}nik, B.~Bo\v{s}kovi\'c, J.~Popi\v{c}, and J.~Brest, \texttt{arXiv:2607.09688} (2026).
+\end{thebibliography}
+
+\end{document}

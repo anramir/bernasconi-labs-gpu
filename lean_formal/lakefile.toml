@@ -1,0 +1,6 @@
+name = "bernasconi_records"
+version = "0.1.0"
+defaultTargets = ["BernasconiRecords"]
+
+[[lean_lib]]
+name = "BernasconiRecords"
