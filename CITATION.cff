@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use this software, data, or verified LABS witnesses, please cite it as below."
+title: "Four Formally Verified World Records and Cross-Length Basin Coherence in the Bernasconi (LABS) Spin-Glass Model on Unified-Memory Grace Blackwell GPUs"
+type: software
+authors:
+  - given-names: "Andrés"
+    family-names: "Ramírez Martín"
+    affiliation: "Independent Researcher"
+repository-code: "https://github.com/anramir/bernasconi-labs-gpu"
+url: "https://github.com/anramir/bernasconi-labs-gpu"
+license: Apache-2.0
+date-released: 2026-12-19
+keywords:
+  - LABS
+  - Bernasconi model
+  - low autocorrelation binary sequences
+  - spin glass
+  - CUDA
+  - NVIDIA Grace Blackwell
+  - Lean 4
+  - formal verification
+references:
+  - type: article
+    title: "New Improvements in Solving Large LABS Instances Using Massively Parallelizable Memetic Tabu Search"
+    authors:
+      - given-names: "Zhiwei"
+        family-names: "Zhang"
+      - given-names: "Jiayu"
+        family-names: "Shen"
+      - given-names: "Niraj"
+        family-names: "Kumar"
+      - given-names: "Marco"
+        family-names: "Pistoia"
+    year: 2025
+    url: "https://arxiv.org/abs/2504.00987"

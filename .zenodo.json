@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "creators": [
     {
-      "name": "Ramírez, Andrés",
+      "name": "Ramírez Martín, Andrés",
       "affiliation": "Independent Researcher"
     }
   ],
@@ -26,5 +26,5 @@
       "scheme": "url"
     }
   ],
-  "description": "CUDA GPU solvers (zero-tableC memetic tabu search, D4-alignment ablation, 16 GB unified-memory priority-queue basin flooding, and even-lag skew-symmetric SAW), exact integer verifiers, Lean 4 (v4.34.1) machine-checked proofs, and four formally verified LABS world-record sequences (N=108 E=666, N=114 E=761, N=118 E=799, N=119 E=771) strictly improving Table II of arXiv:2504.00987v2."
+  "description": "Zero-tableC CUDA GPU solvers (memetic tabu search with 2-flip polishing and cross-length boundary perturbations, D4-alignment ablation, 16 GB unified-memory priority-queue basin flooding, and even-lag skew-symmetric SAW), exact integer verifiers, Lean 4 (v4.34.1) machine-checked proofs, and four formally verified LABS world-record sequences (N=108 E=666, N=114 E=761, N=118 E=799, N=119 E=771) strictly improving Table II of arXiv:2504.00987v2."
 }

@@ -1,10 +1,10 @@
 Creative Commons Attribution 4.0 International (CC BY 4.0) — Data, Manuscript & Figures
 
-Copyright (c) 2026 Andrés Ramírez (Independent Researcher)
+Copyright (c) 2026 Andrés Ramírez Martín (Independent Researcher)
 
 All non-software research artifacts in this repository—specifically:
   - paper.tex, paper.pdf (manuscript)
-  - figures/*.png (publication figures)
+  - figures/*.pdf, figures/*.png (publication figures)
   - records/*.json and bench_*.json (sequence witnesses and benchmark logs)
   - lean_formal/BernasconiRecords.lean (verified theorem statements & witnesses)
 
