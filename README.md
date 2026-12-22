@@ -1,6 +1,6 @@
-# Bernasconi (LABS) Spin-Glass GPU Solvers & Lean 4 Verified World Records
+# Improved Ground-State Upper Bounds and Cross-Length Basin Coherence for the Bernasconi (LABS) Spin-Glass Model
 
-GPU-accelerated search, landscape analysis, and Lean 4 formal verification for the **Bernasconi model / Low Autocorrelation Binary Sequences (LABS)** problem on NVIDIA Grace Blackwell (`GB10`, `sm_121a`, 128 GB LPDDR5X unified memory).
+Pure-kernel Lean 4 formal verification (`0 sorry`, `0 native_decide`, standard axioms only), cross-length basin coherence analysis, and matrix-free CUDA solvers for the **Bernasconi model / Low Autocorrelation Binary Sequences (LABS)** problem.
 
 **Author:** Andrés Ramírez Martín (`@anramir`), Independent Researcher.
 
@@ -64,7 +64,7 @@ python3 make_figures.py
 tectonic -X compile --keep-logs paper.tex
 ```
 
-Note on Lean 4 trust base: because $\mathcal{O}(N^2)$ integer reductions exceed Lean's default kernel recursion depth, the eight theorems in `lean_formal/BernasconiRecords.lean` are discharged with `native_decide` (zero `sorryAx`; uses `propext`, `Quot.sound`, and Lean's native evaluation axiom). Every witness is cross-checked independently in arbitrary-precision Python integer arithmetic (`verify_labs.py`).
+Note on Lean 4 verification: all eight theorems in `lean_formal/BernasconiRecords.lean` are proved inside the pure Lean 4 logical kernel (`v4.34.1`, zero external dependencies) using structural `List Bool` definitions, a proven equivalence to the signed integer autocorrelation sum (`countDiff_eq_dotSpin`, `lag_cert`), and per-lag kernel `decide` certificates — with **zero `sorry`, zero `native_decide`, zero `Classical.choice`**, depending solely on `[propext, Quot.sound]`. Every witness is cross-checked independently in arbitrary-precision Python integer arithmetic (`verify_labs.py`).
 
 ---
 
@@ -88,7 +88,7 @@ We gratefully acknowledge the baseline sequence witnesses published by Zhang et 
 ```bibtex
 @misc{ramirezmartin2026labs_gb10,
   author       = {Ram{\'i}rez Mart{\'i}n, Andr{\'e}s},
-  title        = {Four Formally Verified World Records and Cross-Length Basin Coherence in the Bernasconi (LABS) Spin-Glass Model on Unified-Memory Grace Blackwell GPUs},
+  title        = {Improved Ground-State Upper Bounds and Cross-Length Basin Coherence for the Bernasconi (LABS) Spin-Glass Model},
   year         = {2026},
   howpublished = {\url{https://github.com/anramir/bernasconi-labs-gpu}}
 }

@@ -17,105 +17,162 @@
   linkcolor=blue!55!black,
   citecolor=blue!55!black,
   urlcolor=blue!55!black,
-  pdftitle={Four Formally Verified World Records and Cross-Length Basin Coherence in the Bernasconi (LABS) Spin-Glass Model on Unified-Memory Grace Blackwell GPUs},
+  pdftitle={Improved Ground-State Upper Bounds and Cross-Length Basin Coherence for the Bernasconi (LABS) Spin-Glass Model},
   pdfauthor={Andr\'es Ram\'irez Mart\'in}
 }
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\textit{Verified LABS Records on Grace Blackwell GPUs}}
+\fancyhead[L]{\small\textit{Improved Upper Bounds for the Bernasconi (LABS) Model}}
 \fancyhead[R]{\small Andr\'es Ram\'irez Mart\'in}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
+\newtheorem{theorem}{Theorem}
 \newtheorem{proposition}{Proposition}
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}
 
 \newcommand{\tableC}{\text{tableC}}
 
-\title{\textbf{Four Formally Verified World Records and Cross-Length Basin Coherence \\ in the Bernasconi (LABS) Spin-Glass Model \\ on Unified-Memory Grace Blackwell GPUs}}
+\title{\textbf{Improved Ground-State Upper Bounds and Cross-Length Basin Coherence \\ for the Bernasconi (LABS) Spin-Glass Model}}
 \author{Andr\'es Ram\'irez Mart\'in \\ \small Independent Researcher \\ \small \url{https://github.com/anramir/bernasconi-labs-gpu}}
-\date{December 19, 2026}
+\date{December 23, 2026}
 
 \begin{document}
 \maketitle
 \thispagestyle{plain}
 
 \begin{abstract}
-Minimizing the aperiodic autocorrelation energy of binary sequences, the deterministic one-dimensional Bernasconi Ising spin-glass known as the Low Autocorrelation Binary Sequences problem, remains exhaustively solved only up to length $N = 66$. Although recent GPU memetic tabu solvers improved sixteen best-known values across $N \in [92, 120]$, fixed-length local search stalls before deep barriers separating competing non-skew-symmetric funnels. We introduce a matrix-free GPU architecture for unified-memory Grace Blackwell hardware that eliminates the quadratic autocorrelation interaction table, pairs memetic tabu search with cross-length boundary perturbations, and adds a lock-free GPU priority-queue basin flooder alongside an even-lag skew-symmetric self-avoiding walk engine. Our matrix-free kernels reach $4.10$--$5.14\times 10^{9}$ neighborhood evaluations per second, lower the median $N = 68$ time-to-solution to $4.30\,\mathrm{s}$ versus $5.15\,\mathrm{s}$ on an A100, and discover four strictly lower energies---$N = 108$ with $E = 666$, $N = 114$ with $E = 761$, $N = 118$ with $E = 799$, and $N = 119$ with $E = 771$---while exploring $8.89\times 10^{9}$ unique symmetry-reduced states. Every witness is checked by exact integer arithmetic and formally verified in Lean~4, and all code, logs, figures, and proofs are released openly for full reproducibility.
+Let $E_N(S) = \sum_{k=1}^{N-1} C_k^2(S)$ denote the aperiodic autocorrelation energy of a binary spin sequence $S \in \{-1,+1\}^N$ in the one-dimensional Bernasconi (Low Autocorrelation Binary Sequences, LABS) model, whose global minima remain proven only for $N \le 66$. Although recent GPU memetic tabu search improved sixteen best-known values across $N \in [92, 120]$, fixed-length local search stalls before steep energy barriers separating competing non-skew-symmetric funnels. We prove four strictly tighter ground-state upper bounds improving Table~II of Zhang et al.\ (\texttt{arXiv:2504.00987v2}): $E_{108} \le 666$, $E_{114} \le 761$, $E_{118} \le 799$, and $E_{119} \le 771$ (merit factor $F_{119} = 9.1835$, maximal across $N \in [104, 124]$ and $64$ units below the optimal skew-symmetric energy $835$). Every improved witness lies at dihedral Hamming distance $44$--$55$ from the prior champion at length $N$, yet at exact distance zero from a one- or two-bit boundary edit of a published champion at $N \pm 1$ or $N \pm 2$, directly demonstrating cross-length basin coherence. We also prove non-invariance of the skew-deviation metric under alternating sign for odd $N$, characterize fixed-$N$ barriers by exploring $8.89 \times 10^{9}$ unique symmetry-reduced states with matrix-free GPU kernels, and certify all witnesses inside the pure Lean~4 kernel (\texttt{v4.34.1}) with zero \texttt{sorry}, zero \texttt{native\_decide}, and standard axioms only.
 \end{abstract}
 
-\section{Introduction}
-Given a binary spin chain $S = (s_0, s_1, \dots, s_{N-1}) \in \{-1, +1\}^N$, the $k$-th aperiodic autocorrelation and Bernasconi Hamiltonian are defined by
+\noindent\textbf{MSC 2020:} 05B30, 82B44, 90C27, 68V15.\\
+\textbf{Keywords:} low autocorrelation binary sequences, Bernasconi model, merit factor, cross-length basin coherence, formal verification, Lean~4.
+
+\section{Introduction and Main Results}
+For a binary spin chain $S = (s_0, s_1, \dots, s_{N-1}) \in \{-1, +1\}^N$, the $k$-th aperiodic autocorrelation and Bernasconi Hamiltonian are defined by
 \begin{equation}
   C_k(S) = \sum_{i=0}^{N-1-k} s_i s_{i+k}, \qquad E_N(S) = \sum_{k=1}^{N-1} C_k^2(S),
   \label{eq:labs}
 \end{equation}
-with Golay's merit factor given by $F_N(S) = N^2 / \bigl(2 E_N(S)\bigr)$~\cite{golay1977,bernasconi1987}. Expanding Eq.~\eqref{eq:labs} yields $\mathcal{O}(N^2)$ two-body and $\mathcal{O}(N^3)$ four-body long-range interactions without quenched disorder~\cite{marinari1994}, producing a rugged ``golf-course'' energy landscape in which exponentially many local minima surround narrow low-energy funnels~\cite{golay1982,mertens1996,packebusch2016}. The problem is equally fundamental in signal processing, radar pulse compression, and Littlewood polynomial theory~\cite{beenker1985,hoholdt1988,jedwab2013}.
+with Golay's merit factor given by $F_N(S) = N^2 / \bigl(2 E_N(S)\bigr)$~\cite{golay1977,bernasconi1987}. Expanding Eq.~\eqref{eq:labs} produces $\mathcal{O}(N^2)$ two-body and $\mathcal{O}(N^3)$ four-body long-range interactions without quenched disorder~\cite{marinari1994}, yielding a ``golf-course'' energy landscape in which exponentially many local traps surround narrow low-energy funnels~\cite{golay1982,mertens1996,packebusch2016}. The problem arises identically in radar pulse compression, synchronization, and Littlewood polynomial theory~\cite{beenker1985,hoholdt1988,jedwab2013}.
 
-Exact branch-and-bound algorithms certify unrestricted ground states only through $N = 66$, and odd skew-symmetric ground states through $L = 119$~\cite{mertens1996,packebusch2016}. Beyond these horizons, progress relies on stochastic metaheuristics, starting with evolutionary and memetic tabu methods~\cite{militzer1998,gallardo2009,boskovic2017} and accelerating dramatically through GPU parallelism. Parallel skew-symmetric self-avoiding walks (SAWs) achieved orders-of-magnitude speedups~\cite{boskovic2024}; dual-step priority-queue refinement~\cite{psenicnik2025} and Thompson-sampling partition prioritization~\cite{psenicnik2026} extended high-merit-factor search beyond $L = 450$. Recently, Zhang et al.~\cite{zhang2025} deployed massively parallel memetic tabu search on an NVIDIA A100 GPU to establish 16 improved best-known values (BKVs) in Table~II of their study across $N \in [92, 120]$, confirming that five odd lengths ($\{99, 107, 109, 113, 119\}$) strictly outperform their provably optimal skew-symmetric counterparts.
+Exact branch-and-bound certificates establish unrestricted ground states only for $N \le 66$, and odd skew-symmetric ground states for $L \le 119$~\cite{mertens1996,packebusch2016}. Beyond these limits, progress relies on stochastic metaheuristics~\cite{militzer1998,gallardo2009,boskovic2017} and GPU-parallel algorithms: skew-symmetric self-avoiding walks (SAWs)~\cite{boskovic2024}, dual-step priority-queue refinement~\cite{psenicnik2025}, and Thompson-sampling partition search~\cite{psenicnik2026} have pushed high-merit-factor sequences beyond $L = 450$. Recently, Zhang et al.~\cite{zhang2025} deployed massively parallel memetic tabu search on GPUs to improve 16 best-known values (BKVs) across $N \in [92, 120]$ (their Table~II), showing that five odd lengths ($99, 107, 109, 113, 119$) strictly outperform their optimal skew-symmetric counterparts.
 
-This manuscript makes four focused contributions:
+Let $E_{\mathrm{opt}}(N) = \min_{S \in \{-1,+1\}^N} E_N(S)$. Our primary result improves four of these 16 upper bounds with machine-checked pure-kernel certificates.
+
+\begin{theorem}[Certified Ground-State Upper Bounds]
+\label{thm:main}
+The explicit binary sequences given in Table~\ref{tab:records} establish the following strict improvements over the published Table~II bounds of Zhang et al.~\cite{zhang2025}:
 \begin{enumerate}
-  \item We present a zero-$\tableC$ GPU algorithmic suite tailored to the NVIDIA GB10 unified-memory architecture (\texttt{sm\_121a}, 48 streaming multiprocessors, 128\,GB LPDDR5X shared between CPU and GPU), reducing per-block shared memory to under $1.5\,\mathrm{KB}$ for $N \le 128$ and sustaining up to $5.14\times 10^{9}$ neighborhood evaluations per second.
-  \item We report four new verified LABS world-record sequences strictly improving Table~II of Zhang et al.~\cite{zhang2025}: $N = 108$ ($E = 666$, $F = 8.7568$), $N = 114$ ($E = 761$, $F = 8.5388$), $N = 118$ ($E = 799$, $F = 8.7134$), and $N = 119$ ($E = 771$, $F = 9.1835$, $64$ units below the skew-symmetric optimum $835$).
-  \item We analyze cross-length boundary coherence between adjacent non-skew-symmetric funnels, establish exact deterministic identities separating verified algebra from heuristic barrier arguments, and document a controlled ablation of dihedral ($D_4$) parent alignment during crossover.
-  \item We provide machine-checked Lean~4~\cite{demoura2021} upper-bound certificates for all four records and four benchmark witnesses, alongside an honest accounting of negative results, scaling walls, and trust-base assumptions.
+  \item $E_{\mathrm{opt}}(108) \le 666 < 670$, with merit factor $F_{108} = 324/37 > 8.756$ ($8.7568$ rounded);
+  \item $E_{\mathrm{opt}}(114) \le 761 < 777$, with merit factor $F_{114} = 6498/761 > 8.538$ ($8.5388$ rounded);
+  \item $E_{\mathrm{opt}}(118) \le 799 < 807$, with merit factor $F_{118} = 6962/799 > 8.713$ ($8.7134$ rounded);
+  \item $E_{\mathrm{opt}}(119) \le 771 < 787$, with merit factor $F_{119} = 14161/1542 > 9.183$ ($9.1835$ rounded). Moreover, this witness is not skew-symmetric and lies $64$ energy units below the optimal skew-symmetric energy $835$.
 \end{enumerate}
+All four bounds, together with four reference benchmark witnesses ($N=66$ at $E=257$, $N=68$ at $E=250$, skew-symmetric $L=119$ at $E=835$, and skew-symmetric $L=123$ at $E=893$), are formally proved in the pure Lean~4 kernel (\texttt{v4.34.1}) with zero \texttt{sorry}, zero \texttt{native\_decide}, and standard axioms only (\texttt{propext}, \texttt{Quot.sound}).
+\end{theorem}
 
-\section{Preliminaries and Exact Deterministic Identities}
-The LABS energy $E_N(S)$ is invariant under the 8-element dihedral-like symmetry group $D_4$ generated by three involutions acting on $S = (s_0, \dots, s_{N-1})$:
+Beyond these bounds, we organize the paper around three supporting contributions: (i)~exact matrix-free incremental identities and a proof that the skew-deviation functional of~\cite{zhang2025} is not invariant under alternating sign for odd $N$ (Section~2); (ii)~an analysis of cross-length basin coherence showing why one- and two-bit boundary edits bridge dihedral Hamming distances of $44$--$55$ flips (Section~3); and (iii)~a quantitative GPU characterization of fixed-length landscape barriers, controlled $D_4$-alignment ablation during crossover, and skew-symmetric scaling limits (Section~4), followed by the pure-kernel Lean~4 proof architecture (Section~5) and explicit limitations (Section~6).
+
+\section{Symmetries, Skew-Deviation, and Exact Incremental Identities}
+The energy $E_N(S)$ is invariant under the 8-element dihedral-like symmetry group $D_4$ generated by three involutions acting on $S = (s_0, \dots, s_{N-1})$:
 \begin{itemize}
-  \item \emph{Complementation} $N_{\mathrm{neg}}(S)_i = -s_i$, which preserves every $C_k(S)$;
-  \item \emph{Reversal} $R(S)_i = s_{N-1-i}$, which preserves every $C_k(S)$;
-  \item \emph{Alternating-sign flip} $A(S)_i = (-1)^i s_i$, which maps $C_k(S) \mapsto (-1)^k C_k(S)$ and preserves $C_k^2(S)$.
+  \item \emph{Complementation} $N_{\mathrm{neg}}(S)_i = -s_i$, preserving every $C_k(S)$;
+  \item \emph{Reversal} $R(S)_i = s_{N-1-i}$, preserving every $C_k(S)$;
+  \item \emph{Alternating-sign flip} $A(S)_i = (-1)^i s_i$, mapping $C_k(S) \mapsto (-1)^k C_k(S)$ and preserving $C_k^2(S)$.
 \end{itemize}
-For odd lengths $N = 2D - 1$ with center $c = D - 1$, a sequence is \emph{skew-symmetric} if $s_{c+j} = (-1)^j s_{c-j}$ for all $1 \le j \le c$. Every odd lag then satisfies $C_{2r+1}(S) \equiv 0$, halving both the degree of freedom and the number of active lags. To quantify proximity to skew-symmetry for arbitrary sequences, Zhang et al.~\cite{zhang2025} define the skew-deviation $d(S)$ (their Eq.~(9)): for odd $N$, the minimum number of non-skew pairs $\lvert\{j \in \{1, \dots, c\} : \tilde{s}_{c+j} \ne (-1)^j \tilde{s}_{c-j}\}\rvert$ over all cyclic rotations $\tilde{S}$ of $S$; for even $N$, the minimum over all cyclic rotations combined with any single-bit deletion or insertion.
+For odd $N = 2D - 1$ with center $c = D - 1$, a sequence is \emph{skew-symmetric} if $s_{c+j} = (-1)^j s_{c-j}$ for all $1 \le j \le c$. Every odd lag then vanishes identically ($C_{2r+1}(S) \equiv 0$), halving both the configuration space and the number of active lags. To measure proximity to skew-symmetry, Zhang et al.~\cite{zhang2025} define the skew-deviation $d(S)$ (their Eq.~(9)): for odd $N$, the minimum number of non-skew pairs $\lvert\{j \in \{1, \dots, c\} : \tilde{s}_{c+j} \ne (-1)^j \tilde{s}_{c-j}\}\rvert$ over all cyclic rotations $\tilde{S}$ of $S$; for even $N$, the minimum over all cyclic rotations combined with any single-bit deletion or insertion.
 
 \begin{proposition}[Exact Evaluation Identities and Functional Non-Invariance]
 \label{prop:exact}
 Let $S \in \{-1, +1\}^N$ and define the zero-padded array $s_{\mathrm{pad}}[m] = s_m$ for $0 \le m < N$ and $s_{\mathrm{pad}}[m] = 0$ otherwise. Let $v_{p,k} = s_{\mathrm{pad}}[p-k] + s_{\mathrm{pad}}[p+k]$ for $0 \le p < N$ and $1 \le k < N$.
 \begin{enumerate}
-  \item[\textnormal{(a)}] \textbf{Matrix-free 1-flip identity.} Flipping spin $p$ yields the exact autocorrelation and energy increments
+  \item[\textnormal{(a)}] \textbf{Matrix-free 1-flip identity.} Flipping spin $p$ produces exact increments
   \begin{equation}
     \Delta C_k(p) = -2 s_p v_{p,k}, \qquad
     \Delta E(p) = 4 \sum_{k=1}^{N-1} v_{p,k}\bigl(v_{p,k} - s_p C_k\bigr).
     \label{eq:1flip}
   \end{equation}
-  \item[\textnormal{(b)}] \textbf{Matrix-free 2-flip identity.} Simultaneously flipping spins $i < j$ yields
+  \item[\textnormal{(b)}] \textbf{Matrix-free 2-flip identity.} Simultaneously flipping spins $i < j$ produces
   \begin{align}
     \Delta C_k(i,j) &= -2\bigl(s_i v_{i,k} + s_j v_{j,k}\bigr) + 4 s_i s_j \delta_{k,\,j-i}, \label{eq:2flip-c} \\
     \Delta E(i,j) &= \sum_{k=1}^{N-1} \Delta C_k(i,j)\bigl(2 C_k + \Delta C_k(i,j)\bigr). \label{eq:2flip-e}
   \end{align}
-  \item[\textnormal{(c)}] \textbf{Non-invariance of $d(S)$ under alternating sign.} For odd $N$, the skew-deviation functional $d(S)$ is invariant under complementation and reversal, but is \emph{not} in general invariant under the energy-preserving alternating-sign map $A(S)_i = (-1)^i s_i$.
-  \item[\textnormal{(d)}] \textbf{Exact upper-bound certificate.} For any explicit sequence $S^* \in \{-1,+1\}^N$ with exact integer sum $E^* = E_N(S^*)$, the true minimum energy satisfies $E_{\mathrm{opt}}(N) \le E^*$, and any integer comparison $E^* < B$ certifies strict improvement over prior bound $B$ with zero floating-point rounding error.
+  \item[\textnormal{(c)}] \textbf{Non-invariance of $d(S)$ under alternating sign.} For odd $N$, the functional $d(S)$ is invariant under complementation and reversal, but is \emph{not} in general invariant under the energy-preserving alternating-sign involution $A(S)_i = (-1)^i s_i$.
+  \item[\textnormal{(d)}] \textbf{Exact upper-bound certificate.} For any explicit $S^* \in \{-1,+1\}^N$ with exact integer sum $E^* = E_N(S^*)$, one has $E_{\mathrm{opt}}(N) \le E^*$, and any integer inequality $E^* < B$ certifies strict improvement over $B$ with zero rounding error.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-For (a), flipping $s_p \mapsto -s_p$ affects a term $s_a s_{a+k}$ in $C_k(S)$ if and only if $a = p$ (requiring $p+k < N$, contributing $-2 s_p s_{p+k}$) or $a+k = p$ (requiring $p-k \ge 0$, contributing $-2 s_p s_{p-k}$). Zero-padding merges both conditions into $\Delta C_k(p) = -2 s_p v_{p,k}$. Expanding $(C_k + \Delta C_k)^2 - C_k^2 = \Delta C_k(2C_k + \Delta C_k)$ and using $s_p^2 = 1$ gives Eq.~\eqref{eq:1flip}.
+For (a), flipping $s_p \mapsto -s_p$ alters a product $s_a s_{a+k}$ in $C_k(S)$ if and only if $a = p$ (contributing $-2 s_p s_{p+k}$ when $p+k < N$) or $a+k = p$ (contributing $-2 s_p s_{p-k}$ when $p-k \ge 0$). Zero-padding merges both terms into $\Delta C_k(p) = -2 s_p v_{p,k}$. Expanding $(C_k + \Delta C_k)^2 - C_k^2 = \Delta C_k(2C_k + \Delta C_k)$ and using $s_p^2 = 1$ yields Eq.~\eqref{eq:1flip}.
 
-For (b), the two single-flip changes sum linearly for every pair $(a, a+k)$ except the unique pair $(i, j)$ at lag $k = j - i$. That pair flips twice, leaving its product $(-s_i)(-s_j) = s_i s_j$ unchanged, whereas the linear sum subtracts $2 s_i s_j$ twice (once from $i$, once from $j$). Adding back $+4 s_i s_j \delta_{k,j-i}$ gives Eq.~\eqref{eq:2flip-c}, and Eq.~\eqref{eq:2flip-e} follows by squaring.
+For (b), single-flip increments add linearly for all pairs $(a, a+k)$ except the unique pair $(i, j)$ at lag $k = j - i$. That pair flips twice, leaving $(-s_i)(-s_j) = s_i s_j$ unchanged, whereas the linear sum subtracts $2 s_i s_j$ twice. Adding back $+4 s_i s_j \delta_{k,j-i}$ establishes Eq.~\eqref{eq:2flip-c}, and Eq.~\eqref{eq:2flip-e} follows by squaring.
 
-For (c), complementation multiplies both sides of $s_{c+j} = (-1)^j s_{c-j}$ by $-1$, and reversal swaps $\tilde{s}_{c+j} \leftrightarrow \tilde{s}_{c-j}$; since $(-1)^j \in \{\pm 1\}$ is self-inverse, both preserve the non-skew count up to cyclic shift. Under $A$, however, consider a cyclic shift by $r$ positions: $\tilde{S}_m = A(S)_{(m+r) \bmod N} = (-1)^{(m+r)\bmod N} s_{(m+r)\bmod N}$. For odd $N$, indices wrapping past $N - 1$ invert their parity relative to non-wrapping indices, because $(-1)^{m+r-N} = -(-1)^{m+r}$. Thus a pair $(c-j, c+j)$ whose endpoints wrap differently reverses its relative sign condition under $A$, changing the non-skew count of rotated views. An explicit witness is our $N = 119$ record: all four $A$-free $D_4$ transforms yield $d(S) = 20$, whereas all four $A$-composed transforms yield $d(S) = 21$ (Table~\ref{tab:records}).
+For (c), complementation multiplies both sides of $\tilde{s}_{c+j} = (-1)^j \tilde{s}_{c-j}$ by $-1$, and reversal exchanges $\tilde{s}_{c+j} \leftrightarrow \tilde{s}_{c-j}$; because $(-1)^j \in \{\pm 1\}$ is self-inverse, both leave the non-skew count invariant up to cyclic shift. Under $A$, however, consider a cyclic shift by $r$: $\tilde{S}_m = A(S)_{(m+r)\bmod N} = (-1)^{(m+r)\bmod N} s_{(m+r)\bmod N}$. For odd $N$, indices wrapping past $N - 1$ invert parity relative to non-wrapping indices since $(-1)^{m+r-N} = -(-1)^{m+r}$. Consequently, any pair $(c-j, c+j)$ whose endpoints wrap differently flips its relative sign condition under $A$. Our $N = 119$ witness provides an explicit counterexample: all four $A$-free $D_4$ transforms yield $d(S) = 20$, whereas all four $A$-composed transforms yield $d(S) = 21$ (Table~\ref{tab:records}).
 
 Part (d) follows immediately from the definition $E_{\mathrm{opt}}(N) = \min_{S \in \{-1,+1\}^N} E_N(S)$.
 \end{proof}
 
-\begin{remark}[Separating Exact Algebra from Heuristic Claims]
-Parts (a)--(d) of Proposition~\ref{prop:exact} are deterministic mathematical facts. By contrast, all runtime comparisons, barrier interpretations (e.g., 1-flip energy penalties around known local minima), and observations about why fixed-$N$ search stalls at Hamming radius $5$--$6$ are \emph{empirical heuristic arguments}. We do not claim global optimality for any sequence with $N > 66$, nor do we prove a lower bound excluding the discovery of our witnesses by sufficiently long fixed-$N$ runs.
+\begin{remark}[Exact Identities vs.\ Empirical Arguments]
+Theorem~\ref{thm:main} and Proposition~\ref{prop:exact}(a)--(d) are deterministic mathematical results. By contrast, runtime comparisons, 1-flip barrier statistics, and explanations of why fixed-$N$ priority-queue flooding stalls at Hamming radius $5$--$6$ are \emph{empirical heuristic observations}. No global optimality claim is made for any $N > 66$, nor do we rule out discovery of these witnesses by sufficiently long fixed-$N$ searches.
 \end{remark}
 
-\section{GPU Architectures and Cross-Length Algorithm}
-Classical GPU memetic tabu solvers maintain an upper-triangular $\binom{N}{2}$-entry interaction matrix ($\tableC$) alongside the autocorrelation vector $C$ in shared memory~\cite{zhang2025}. Although this enables $\mathcal{O}(N)$ incremental updates, quadratic shared-memory growth constrains occupancy and risks bank conflicts. On our NVIDIA GB10 workstation (Grace Blackwell \texttt{sm\_121a}, 48 SMs, 128\,GB LPDDR5X unified memory), we instead store only the zero-padded spin vector $s_{\mathrm{pad}}$ of length $3N_{\max}$ (\texttt{int8\_t}) and $C$ of length $N_{\max}$ (\texttt{int16\_t}), consuming $<1.5\,\mathrm{KB}$ of shared memory per thread block for $N \le 128$ and sustaining $768$--$1536$ concurrent blocks across the device.
+\section{Improved Sequences and Cross-Length Basin Coherence}
+We assembled a reference archive combining the historical Knauer table, the \texttt{borkob/git\_labs} skew-symmetric archive (2018 snapshot), Table~II of Zhang et al.~\cite{zhang2025}, and the four new witnesses of Theorem~\ref{thm:main}, covering 242 lengths across $N \in [4, 449]$ (including every integer in $[104, 124]$). Constructing boundary-edited candidates from adjacent lengths $N' \in [N-2, N+2]$---single-bit endpoint and rotated deletions ($\mathrm{Del}$), single-bit insertions ($\mathrm{Ins}$), and two-bit boundary extensions ($\mathrm{Ins2}$)---strictly lowered four of the 16 Table~II bounds and tied the remaining twelve (Tables~\ref{tab:records}--\ref{tab:all16} and Figs.~\ref{fig:mf}--\ref{fig:spectra}).
 
-Using this foundation, we evaluate four complementary CUDA search engines, each validated on-device by deterministic self-tests comparing incremental updates against brute-force sums across thousands of single-flip, two-flip, structural, and skew-symmetric moves (zero discrepancies observed):
+\begin{table}[t]
+  \centering
+  \caption{Explicit binary sequences establishing Theorem~\ref{thm:main}. Here $d(S)$ is skew-deviation (Eq.~(9) of~\cite{zhang2025}), $d_{\mathrm{Ham}}^{D_4}$ is the minimum Hamming distance modulo $D_4$ to the prior Table~II witness at the same length $N$, and witness hex strings are MSB-aligned and right zero-padded to a multiple of four bits.}
+  \label{tab:records}
+  \footnotesize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{@{}rrrrrrrrll@{}}
+    \toprule
+    $N$ & Old $E$ & New $E$ & $\Delta E$ & Old $F_N$ & New $F_N$ & $d(S)$ & $d_{\mathrm{Ham}}^{D_4}$ & Origin & Witness Hex (MSB-aligned) \\
+    \midrule
+    108 & 670 & \textbf{666} & $-4$  & 8.7045 & \textbf{8.7568} & 15          & 51 & $\mathrm{Del}_0(109)$          & \texttt{B4C4A699F7622972947D7C77C3F} \\
+    114 & 777 & \textbf{761} & $-16$ & 8.3629 & \textbf{8.5388} & 12          & 44 & $\mathrm{Ins2}_L(112)$         & \texttt{68125A924FEBB3322BF0F5439CE3C} \\
+    118 & 807 & \textbf{799} & $-8$  & 8.6270 & \textbf{8.7134} & 15          & 55 & $\mathrm{Del}_0(119)$          & \texttt{03E0401BBA57189CCA9C3159534D34} \\
+    119 & 787 & \textbf{771} & $-16$ & 8.9968 & \textbf{9.1835} & 20$^\dagger$ & 51 & $\mathrm{Del}_{\mathrm{end}}(120)$ & \texttt{84AD68060864EE7989E1A6C0BA7550} \\
+    \bottomrule
+  \end{tabular}
+  \\[4pt]
+  \raggedright\footnotesize $^\dagger$ For $N = 119$, the alternating-sign-transformed representative \texttt{D1F83D535D31BB2CDCB4F395EF2004} has the same energy $E = 771$ but $d(S) = 21$, illustrating Proposition~\ref{prop:exact}(c).
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig1_merit_factor_records.pdf}
+  \caption{Golay merit factor progression across all 16 Table~II benchmark lengths ($N \in [92, 120]$), comparing pre-2025 literature baselines, Zhang et al.~\cite{zhang2025}, and the four formally certified upper bounds of Theorem~\ref{thm:main}.}
+  \label{fig:mf}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig2_autocorrelation_spectra.pdf}
+  \caption{Exact squared autocorrelation spectra $C_k^2(S)$ comparing each improved sequence of Theorem~\ref{thm:main} against the corresponding prior Table~II witness~\cite{zhang2025}. Energy reductions arise from global redistribution across lags rather than suppression of a single peak (at $N=118$, $\max_k C_k^2$ increases from $49$ to $64$ while total energy drops by $8$).}
+  \label{fig:spectra}
+\end{figure}
+
+Three structural observations emerge from Table~\ref{tab:records} and Figs.~\ref{fig:mf}--\ref{fig:spectra}:
 \begin{enumerate}
-  \item \textbf{Zero-$\tableC$ memetic tabu search (with two-flip polishing and cross-length seeding).} An island-model memetic tabu engine combining deep tabu bursts (tenure scaled to $4N$), exact two-flip local polishing via Eqs.~\eqref{eq:2flip-c}--\eqref{eq:2flip-e}, boundary shift-indel perturbations, and cross-length seed injection.
-  \item \textbf{Independent-island memetic tabu search (ablation harness).} A stripped-down variant using strictly independent islands with random replacement and single-point crossover, exposing a single controlled toggle to disable or enable $D_4$ alignment of parent~2 to parent~1 before crossover.
-  \item \textbf{Unified-memory priority-queue basin flooder.} A breadth-first energy-ordered flooder coupling an $\mathcal{O}(1)$ host energy-bucket queue (up to $2.4\times 10^{7}$ states) with a $16.00\,\mathrm{GB}$ ($2^{31}$-slot) lock-free on-GPU SplitMix64 hash table deduplicating 4-fold symmetry representatives ($s_0 = s_1 = +1$). Each popped state expands single-flip neighbors plus 12 circular-rotation and boundary-indel perturbations in parallel on the GPU.
-  \item \textbf{Even-lag skew-symmetric GPU SAW engine.} For odd lengths $L = 2D - 1 \le 255$, this solver stores only the $D - 1$ even lags $C_{2m}$ (since odd lags vanish identically) and maintains a $2\,\mathrm{KB}$ shared-memory Bloom filter with Zobrist hashing to execute contiguous parallel self-avoiding walks.
+  \item \textbf{Dominance range of $N = 119$.} The $N = 119$ sequence attains $E = 771$ ($F_{119} = 9.1835$), improving the prior Table~II bound ($787$) by $16$ units and lying $64$ units below the provably optimal skew-symmetric energy ($835$, $d(S) = 0$), while our non-skew witness has $d(S) = 20$ (or $21$ under $A$; Proposition~\ref{prop:exact}(c)). Across the 242-length reference archive (complete on $[104, 124]$), $F_{119} = 9.1835$ is the highest known merit factor specifically for \textbf{$N \in [104, 124]$}, bounded below by $N = 103$ ($E = 555$, $F = 9.5577$) and above by $N = 125$ ($E = 846$, $F = 9.2346$). Higher merit factors exist at larger skew-symmetric lengths in the 2018 archive, including $N = 131$ ($9.3981$), $165$ ($9.2351$), $169$ ($9.3215$), $173$ ($9.3645$), $177$ ($9.5052$), $191$ ($9.5851$), and $213$ ($9.5393$).
+  \item \textbf{Exact cross-length basin coherence.} All four improved witnesses sit at large dihedral Hamming distance ($44$--$55$ flips, $\approx 0.39N$--$0.47N$) from the prior Table~II champions at the same length $N$, yet lie at \emph{exact Hamming distance zero} from a 1--2 bit boundary edit of a published champion at an adjacent length: $\mathrm{Del}_0(109)$ yields $N=108$, $\mathrm{Ins2}_L(112)$ yields $N=114$, $\mathrm{Del}_0(119)$ yields $N=118$, and $\mathrm{Del}_{\mathrm{end}}(120)$ yields $N=119$. All four improvements were thus identified immediately upon evaluating the boundary-edited seed set, before tabu iterations began. Notably, $N=118$ derives from the \emph{prior} $N=119$ witness ($E=787$), not from the new $N=119$ witness ($E=771$), from which it sits $50$ bits apart after deleting one endpoint.
+  \item \textbf{Non-trivial spectral redistribution.} Lowering $E_N(S)$ does not monotonically decrease $\max_k C_k^2(S)$ (Fig.~\ref{fig:spectra}): the peak squared lag drops at $N=108$ ($49 \to 36$) and $N=114$ ($81 \to 49$), remains unchanged at $N=119$ ($49 \to 49$), and increases at $N=118$ ($49 \to 64$).
+\end{enumerate}
+
+\section{Landscape Barriers and Matrix-Free GPU Characterization}
+To test whether fixed-length optimization can bridge the $44$--$55$ bit separations observed in Section~3---and to verify local stability of the four improved sequences---we designed a matrix-free GPU evaluation framework based on Proposition~\ref{prop:exact}(a)--(b). Classical GPU memetic tabu solvers store an upper-triangular $\binom{N}{2}$-entry interaction matrix ($\tableC$) alongside $C$ in shared memory~\cite{zhang2025}. Eliminating $\tableC$ and retaining only the zero-padded spin vector $s_{\mathrm{pad}}$ ($3N_{\max}$ entries, \texttt{int8\_t}) and $C$ ($N_{\max}$ entries, \texttt{int16\_t}) reduces shared memory to $<1.5\,\mathrm{KB}$ per thread block for $N \le 128$, permitting high streaming-multiprocessor occupancy ($768$--$1536$ concurrent blocks) without bank conflicts.
+
+\paragraph{Computational setup.}
+All GPU experiments used one NVIDIA GB10 (\texttt{sm\_121a}, 48 SMs, 128\,GB unified memory) running four CUDA engines, each validated on-device by deterministic self-tests comparing incremental updates against direct sums across thousands of 1-flip, 2-flip, structural, and skew-symmetric moves (zero errors):
+\begin{enumerate}
+  \item \emph{Zero-$\tableC$ memetic tabu search (Algorithm~1):} island-model tabu search with deep bursts (tenure scaled to $4N$), exact 2-flip local descent via Eqs.~\eqref{eq:2flip-c}--\eqref{eq:2flip-e}, boundary shift-indel perturbations, and cross-length seed injection.
+  \item \emph{Independent-island ablation harness:} a controlled variant with strictly independent islands, random replacement, and single-point crossover, toggling $D_4$ alignment of parent~2 to parent~1 before recombination.
+  \item \emph{Unified-memory priority-queue (PQ) basin flooder:} an $\mathcal{O}(1)$ host energy-bucket queue (up to $2.4 \times 10^{7}$ states) paired with a $16.00\,\mathrm{GB}$ ($2^{31}$-slot) lock-free on-GPU SplitMix64 hash table deduplicating 4-fold symmetry representatives ($s_0 = s_1 = +1$); each popped state expands all 1-flip neighbors plus 12 circular-rotation and boundary-indel moves in parallel.
+  \item \emph{Even-lag skew-symmetric SAW engine:} for odd lengths $L = 2D - 1 \le 255$, stores only the $D - 1$ even lags $C_{2m}$ and uses a $2\,\mathrm{KB}$ shared-memory Bloom filter with Zobrist hashing for contiguous parallel self-avoiding walks.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -126,75 +183,31 @@ Using this foundation, we evaluate four complementary CUDA search engines, each 
     \small
     \textbf{Algorithm 1: Zero-$\tableC$ GPU Memetic Tabu Search with Cross-Length Boundary Perturbation}\par\vspace{3pt}
     \hrule\vspace{4pt}
-    \textbf{Input:} Target length $N$; archive $\mathcal{A}$ of verified sequences at neighboring lengths $N' \in [N-2, N+2]$; number of GPU islands $M$; time budget $T$; tabu burst length $B$.\\
+    \textbf{Input:} Target length $N$; archive $\mathcal{A}$ of verified sequences at $N' \in [N-2, N+2]$; island count $M$; time budget $T$; tabu burst length $B$.\\
     \textbf{Output:} Best sequence $S^*$ and exact integer energy $E^* = E_N(S^*)$.\\[3pt]
-    1.\quad \textbf{Build boundary seed set $\mathcal{S}_0$:} For each $S' \in \mathcal{A}$:
+    1.\quad \textbf{Construct boundary seed set $\mathcal{S}_0$:} For each $S' \in \mathcal{A}$:
     if $|S'| = N+1$, add endpoint deletions $\mathrm{Del}_0(S')$, $\mathrm{Del}_{\mathrm{end}}(S')$ and rotated deletions;
     if $|S'| = N-1$, add single-bit boundary insertions $\mathrm{Ins}(S')$;
     if $|S'| = N-2$, add two-bit boundary extensions $\mathrm{Ins2}_L(S')$, $\mathrm{Ins2}_R(S')$;
     if $|S'| = N$, add $S'$ and rotated Legendre seeds. Deduplicate modulo $D_4$.\\
-    2.\quad \textbf{Initialize device:} Compute exact $E_N(S)$ for all $S \in \mathcal{S}_0$; set $(S^*, E^*) \leftarrow \arg\min_{S \in \mathcal{S}_0} E_N(S)$. Distribute $\mathcal{S}_0$ and random sequences across $M$ islands (one thread block per island).\\
+    2.\quad \textbf{Evaluate seeds:} Compute exact $E_N(S)$ for all $S \in \mathcal{S}_0$; initialize $(S^*, E^*) \leftarrow \arg\min_{S \in \mathcal{S}_0} E_N(S)$. Distribute $\mathcal{S}_0$ and random sequences across $M$ islands (one thread block per island).\\
     3.\quad \textbf{In parallel on each GPU island $b \in \{1, \dots, M\}$ while elapsed time $< T$:}
     \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
       \item[] 3a.\quad Load zero-padded spins $s_{\mathrm{pad}}$ and autocorrelation $C[1..N-1]$ into shared memory (\mbox{$<1.5\,\mathrm{KB}$}).
       \item[] 3b.\quad Perform $B$ tabu iterations: threads $p \in \{0,\dots,N-1\}$ evaluate $\Delta E(p)$ branchlessly via Eq.~\eqref{eq:1flip}; select best admissible non-tabu (or aspirated) flip $p^*$; update $s_{\mathrm{pad}}$ and $C_k \leftarrow C_k - 2s_{p^*}v_{p^*,k}$ in parallel.
       \item[] 3c.\quad Apply exact 2-flip local descent over all $\binom{N}{2}$ pairs $(i<j)$ using Eqs.~\eqref{eq:2flip-c}--\eqref{eq:2flip-e} until no strictly improving pair remains.
-      \item[] 3d.\quad Update global incumbent $(S^*, E^*)$ atomically if improved; recombine with elite pool via single-point crossover (without $D_4$ alignment) or apply a boundary shift-indel perturbation.
+      \item[] 3d.\quad Update incumbent $(S^*, E^*)$ atomically if improved; recombine with elite pool via single-point crossover (without $D_4$ alignment) or apply a boundary shift-indel perturbation.
     \end{itemize}
-    4.\quad \textbf{Return} $(S^*, E^*)$ for independent exact integer verification and Lean~4 certification.
+    4.\quad \textbf{Return} $(S^*, E^*)$ for independent exact integer verification and pure-kernel Lean~4 certification.
     \end{minipage}%
   }
 \end{figure}
 
-Algorithm~1 summarizes the cross-length memetic tabu pipeline. Because cross-length boundary perturbations operate directly on low-energy sequences from neighboring lengths $N \pm 1$ and $N \pm 2$, they allow the search to jump instantaneously across Hamming distances of roughly $N/2$ between unrelated non-skew-symmetric funnels.
-
-\section{Four New World Records and Cross-Length Basin Coherence}
-We compiled a reference archive combining the classical Knauer table, the \texttt{borkob/git\_labs} skew-symmetric archive (2018 snapshot), Table~II of Zhang et al.~\cite{zhang2025}, and our new witnesses, covering 242 lengths across $N \in [4, 449]$ (including every integer in $[104, 124]$). Applying Algorithm~1 and the unified-memory priority-queue flooder across all 16 Table~II lengths ($N \in [92, 120]$) strictly lowered four published BKVs and tied the remaining twelve (Tables~\ref{tab:records}--\ref{tab:all16} and Figs.~\ref{fig:mf}--\ref{fig:spectra}).
+Table~\ref{tab:all16} reports complete results across all 16 Table~II lengths combining Algorithm~1 and $60\,\mathrm{s}$ unified-memory PQ basin flooding (Figs.~\ref{fig:ablation}--\ref{fig:pq}).
 
 \begin{table}[t]
   \centering
-  \caption{Four verified new LABS world records strictly improving Table~II of Zhang et al.~\cite{zhang2025}. Here $d(S)$ denotes skew-deviation (Eq.~(9) of~\cite{zhang2025}), $d_{\mathrm{Ham}}^{D_4}$ is the minimum Hamming distance modulo $D_4$ to the prior Table~II witness, and the witness hex strings are MSB-aligned and right zero-padded to a multiple of four bits.}
-  \label{tab:records}
-  \footnotesize
-  \setlength{\tabcolsep}{3.6pt}
-  \begin{tabular}{@{}rrrrrrrrll@{}}
-    \toprule
-    $N$ & Old $E$ & New $E$ & $\Delta E$ & Old $F_N$ & New $F_N$ & $d(S)$ & $d_{\mathrm{Ham}}^{D_4}$ & Exact Origin & Witness Hex (MSB-aligned) \\
-    \midrule
-    108 & 670 & \textbf{666} & $-4$  & 8.7045 & \textbf{8.7568} & 15          & 51 & $\mathrm{Del}_0(109)$          & \texttt{B4C4A699F7622972947D7C77C3F} \\
-    114 & 777 & \textbf{761} & $-16$ & 8.3629 & \textbf{8.5388} & 12          & 44 & $\mathrm{Ins2}_L(112)$         & \texttt{68125A924FEBB3322BF0F5439CE3C} \\
-    118 & 807 & \textbf{799} & $-8$  & 8.6270 & \textbf{8.7134} & 15          & 55 & $\mathrm{Del}_0(119)$          & \texttt{03E0401BBA57189CCA9C3159534D34} \\
-    119 & 787 & \textbf{771} & $-16$ & 8.9968 & \textbf{9.1835} & 20$^\dagger$ & 51 & $\mathrm{Del}_{\mathrm{end}}(120)$ & \texttt{84AD68060864EE7989E1A6C0BA7550} \\
-    \bottomrule
-  \end{tabular}
-  \\[4pt]
-  \raggedright\footnotesize $^\dagger$ For $N = 119$, the alternating-sign-transformed representative \texttt{D1F83D535D31BB2CDCB4F395EF2004} produced by the 4-fold canonicalizer has the same energy $E = 771$ but $d(S) = 21$, illustrating Proposition~\ref{prop:exact}(c).
-\end{table}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig1_merit_factor_records.pdf}
-  \caption{Golay merit factor progression across all 16 Table~II benchmark lengths ($N \in [92, 120]$), comparing pre-2025 literature baselines, Zhang et al.~\cite{zhang2025}, and the four Lean~4 verified records from this work.}
-  \label{fig:mf}
-\end{figure}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig2_autocorrelation_spectra.pdf}
-  \caption{Exact squared autocorrelation spectra $C_k^2(S)$ comparing each new record against the corresponding prior Table~II witness~\cite{zhang2025}. Energy reductions arise from global redistribution across lags rather than suppression of a single peak (at $N=118$, $\max_k C_k^2$ increases from $49$ to $64$ while total energy drops by $8$).}
-  \label{fig:spectra}
-\end{figure}
-
-Three structural findings stand out:
-\begin{enumerate}
-  \item \textbf{Valid merit-factor dominance range for $N = 119$.} Our $N = 119$ witness achieves $E = 771$ ($F_{119} = 9.1835$), which is $16$ units below the prior Table~II value ($787$) and $64$ units below the provably optimal skew-symmetric energy ($835$, $d(S) = 0$), while our $N = 119$ witness has $d(S) = 20$ (or $21$ under $A$; Proposition~\ref{prop:exact}(c)). Across our combined 242-length reference archive (containing every integer length in $[104, 124]$), $N = 119$ achieves the highest known merit factor specifically for \textbf{$N \in [104, 124]$}, bounded below by $N = 103$ ($E = 555$, $F = 9.5577$) and above by $N = 125$ ($E = 846$, $F = 9.2346$). Higher merit factors also exist at larger skew-symmetric lengths in the 2018 archive, including $N = 131$ ($9.3981$), $165$ ($9.2351$), $169$ ($9.3215$), $173$ ($9.3645$), $177$ ($9.5052$), $191$ ($9.5851$), and $213$ ($9.5393$).
-  \item \textbf{Exact cross-length funnel coherence.} All four improved records sit at large $D_4$ Hamming distance ($44$--$55$ flips, $\approx 0.39N$--$0.47N$) from the prior Table~II champions at the same length $N$. Remarkably, every single one lies at \emph{exact Hamming distance zero} from a 1--2 bit boundary edit of a prior Table~II champion at an adjacent length: $\mathrm{Del}_0(109)$ gives $N=108$, $\mathrm{Ins2}_L(112)$ gives $N=114$, $\mathrm{Del}_0(119)$ gives $N=118$, and $\mathrm{Del}_{\mathrm{end}}(120)$ gives $N=119$ (in fact, all four were discovered instantaneously during Step~2 seed evaluation, before tabu iterations began). Note that $N=118$ derives from the \emph{prior} $N=119$ witness ($E=787$), not from our new $N=119$ record ($E=771$), from which it sits $50$ bits apart after deleting one endpoint.
-  \item \textbf{Non-trivial spectral redistribution.} As shown in Fig.~\ref{fig:spectra}, lowering $E_N(S)$ does not monotonically shrink $\max_k C_k^2(S)$: peak squared correlation decreases at $N=108$ ($49 \to 36$) and $N=114$ ($81 \to 49$), remains flat at $N=119$ ($49 \to 49$), and rises at $N=118$ ($49 \to 64$).
-\end{enumerate}
-
-\begin{table}[t]
-  \centering
-  \caption{Complete results across all 16 Table~II benchmark lengths ($N \in [92, 120]$), combining Algorithm~1 (zero-$\tableC$ cascade memetic tabu) and 60\,s unified-memory priority-queue (PQ) basin flooding. Bold rows indicate strict improvements; the remaining 12 rows tie the published BKVs of~\cite{zhang2025}. All $d(S)$ values are computed uniformly via Eq.~(9) of~\cite{zhang2025} as the minimum over both single-bit deletions and insertions for even $N$.}
+  \caption{Complete results across all 16 Table~II benchmark lengths ($N \in [92, 120]$), combining Algorithm~1 and $60\,\mathrm{s}$ unified-memory priority-queue (PQ) basin flooding. Bold rows indicate strict improvements; the remaining 12 rows tie the published BKVs of~\cite{zhang2025}. All $d(S)$ values use the uniform minimum over both single-bit deletions and insertions for even $N$.}
   \label{tab:all16}
   \footnotesize
   \setlength{\tabcolsep}{4.6pt}
@@ -223,16 +236,13 @@ Three structural findings stand out:
     \bottomrule
   \end{tabular}
   \\[4pt]
-  \raggedright\footnotesize $^*$ Zhang et al.~\cite{zhang2025} report deletion-only values on these five even lengths ($N=92$: $12$; $98$: $13$; $106$: $14$; $110$: $16$; $120$: $18$); the values shown here take the uniform minimum over both single-bit deletions and insertions. $^\dagger$ For $N=119$, the alternating-sign-transformed representative gives $d(S)=21$ (Table~\ref{tab:records} and Proposition~\ref{prop:exact}(c)).
+  \raggedright\footnotesize $^*$ Zhang et al.~\cite{zhang2025} report deletion-only values on these five even lengths ($N=92$: $12$; $98$: $13$; $106$: $14$; $110$: $16$; $120$: $18$); the values above take the uniform minimum over both single-bit deletions and insertions. $^\dagger$ Alternating-sign representative yields $d(S)=21$ (Table~\ref{tab:records} and Proposition~\ref{prop:exact}(c)).
 \end{table}
-
-\section{Benchmarks, Ablations, and Structural Barriers}
-Figure~\ref{fig:ablation} summarizes controlled NVIDIA GB10 benchmarks, the $D_4$-alignment ablation, and sustained kernel throughput across all four engines.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig3_gb10_ablation.pdf}
-  \caption{(a) Five-seed $N = 68$ ($E = 250$) time-to-solution benchmark and controlled $D_4$-alignment ablation compared against the A100 reference median of $5.15\,\mathrm{s}$~\cite{zhang2025}. Filled dots mark solved runs; hollow triangles denote runs censored at $30\,\mathrm{s}$. (b) Sustained GPU throughput derived directly from recorded runs on NVIDIA GB10.}
+  \caption{(a) Five-seed $N = 68$ ($E = 250$) time-to-solution benchmark and controlled $D_4$-alignment ablation relative to the A100 reference median of $5.15\,\mathrm{s}$~\cite{zhang2025}. Filled dots mark solved runs; hollow triangles denote runs censored at $30\,\mathrm{s}$. (b) Sustained GPU throughput derived directly from recorded runs.}
   \label{fig:ablation}
 \end{figure}
 
@@ -243,38 +253,37 @@ Figure~\ref{fig:ablation} summarizes controlled NVIDIA GB10 benchmarks, the $D_4
   \label{fig:pq}
 \end{figure}
 
-\paragraph{Time-to-solution and block-occupancy scaling.}
-On $N = 66$ ($E = 257$, 768 blocks), the two-flip-polished zero-$\tableC$ solver solved 4 of 5 seeds within $25\,\mathrm{s}$ (individual times: $2.06$, $2.44$, $4.64$, and $22.22\,\mathrm{s}$, with one unsolved run ending at $E = 265$ at $25.06\,\mathrm{s}$; 5-seed median $4.64\,\mathrm{s}$). On $N = 68$ ($E = 250$, 768 blocks), it solved 5 of 5 seeds in $1.42$, $2.84$, $4.30$, $13.49$, and $16.74\,\mathrm{s}$, yielding a median time-to-solution (TTS) of \textbf{$4.30\,\mathrm{s}$} (median throughput $4.33\,\mathrm{Geval/s}$), below the $5.15\,\mathrm{s}$ A100 median reported in~\cite{zhang2025}. A single-seed block-count sweep on $N = 68$ illustrates occupancy scaling: throughput increased from $3.18\,\mathrm{Geval/s}$ (192 blocks, unsolved at $20\,\mathrm{s}$) to $3.66\,\mathrm{Geval/s}$ (384 blocks, unsolved) and $4.27\,\mathrm{Geval/s}$ (768 blocks, solved in $7.93\,\mathrm{s}$). In the cross-length cascade solver, throughput jumped between $N = 92$ ($5.14\,\mathrm{Geval/s}$) and $N \in [98, 120]$ ($4.10$--$4.15\,\mathrm{Geval/s}$, median $4.14\,\mathrm{Geval/s}$), reflecting the transition across the 3-warp ($96$-thread) boundary into 4-warp blocks.
+\paragraph{Fixed-length barriers vs.\ PQ basin flooding.}
+From random starts without cross-length seeds, $180\,\mathrm{s}$ memetic tabu runs reached only $E = 562$ ($N=92$), $819$ ($N=110$), $884$ ($N=112$), $913$ ($N=114$), $978$ ($N=116$), and $991$ ($N=118$), well above Table~II champions. Flooding each Table~II length for $60\,\mathrm{s}$ with the unified-memory PQ engine (Fig.~\ref{fig:pq}) explored $438.61\text{M}$--$586.68\text{M}$ unique 4-fold states per length ($8{,}886{,}807{,}132$ total states at $0.41$--$0.84\,\mathrm{Geval/s}$) without uncovering any additional record beyond the cross-length funnels. Measuring exact 1-flip neighborhoods illustrates the trap steepness: single-flip neighbors incur energy penalties of $+68$ to $+724$ (median $+408$, mean $+405.79$) at $N = 116$ ($E = 802$) and $+200$ to $+656$ (median $+408$, mean $+425.95$) at $N = 123$ ($E = 893$). Heuristically, even $5.87 \times 10^{8}$ unique states sample only a small fraction of the Hamming ball of radius $5$--$6$ ($\binom{120}{6} > 3.6 \times 10^{9}$), consistent with the failure of purely local flooding to traverse a $\sim 45$-bit barrier.
 
-\paragraph{Controlled $D_4$-alignment ablation.}
-Using the independent-island memetic tabu harness on $N = 68$ ($E = 250$) with identical seeds and a $30\,\mathrm{s}$ cutoff, disabling $D_4$ alignment prior to single-point crossover solved 5 of 5 seeds in $\{4.87, 12.57, 19.21, 20.97, 23.09\}\,\mathrm{s}$ (median $19.21\,\mathrm{s}$, median throughput $4.98\,\mathrm{Geval/s}$). Enabling $D_4$ alignment dropped success to 3 of 5 seeds ($\{0.84, 3.41, 28.57\}\,\mathrm{s}$, plus two censored runs finishing at $E = 262$ and $E = 274$ after $30.01\,\mathrm{s}$; 5-seed median $28.57\,\mathrm{s}$, median throughput $4.94\,\mathrm{Geval/s}$). Because raw evaluation rates differ by less than $1\%$, the slowdown is consistent with accelerated diversity loss caused by aligning parents before recombination.
+\paragraph{Benchmark time-to-solution and controlled $D_4$-alignment ablation.}
+On $N = 66$ ($E = 257$, 768 blocks), the two-flip-polished matrix-free solver solved 4 of 5 seeds within $25\,\mathrm{s}$ ($2.06$, $2.44$, $4.64$, and $22.22\,\mathrm{s}$; one run ended at $E = 265$ at $25.06\,\mathrm{s}$; median $4.64\,\mathrm{s}$). On $N = 68$ ($E = 250$, 768 blocks), it solved 5 of 5 seeds in $1.42$, $2.84$, $4.30$, $13.49$, and $16.74\,\mathrm{s}$ (median \textbf{$4.30\,\mathrm{s}$}, median rate $4.33\,\mathrm{Geval/s}$, vs.\ the $5.15\,\mathrm{s}$ A100 reference median in~\cite{zhang2025}). A single-seed block sweep on $N = 68$ showed throughput scaling from $3.18\,\mathrm{Geval/s}$ (192 blocks, unsolved at $20\,\mathrm{s}$) to $3.66\,\mathrm{Geval/s}$ (384 blocks, unsolved) and $4.27\,\mathrm{Geval/s}$ (768 blocks, solved in $7.93\,\mathrm{s}$). In the cascade solver, throughput stepped from $5.14\,\mathrm{Geval/s}$ ($N=92$) to $4.10$--$4.15\,\mathrm{Geval/s}$ (median $4.14\,\mathrm{Geval/s}$) for $N \in [98, 120]$, matching the 3-warp ($96$-thread) boundary into 4-warp blocks.
 
-\paragraph{Unrestricted baseline vs.\ priority-queue basin flooding.}
-From random initializations without cross-length seeds, $180\,\mathrm{s}$ memetic tabu runs reached only $E = 562$ ($N=92$), $819$ ($N=110$), $884$ ($N=112$), $913$ ($N=114$), $978$ ($N=116$), and $991$ ($N=118$)---far above the Table~II champions. Similarly, flooding each Table~II length for $60\,\mathrm{s}$ with the unified-memory PQ engine (Fig.~\ref{fig:pq}) examined $438.61\text{M}$--$586.68\text{M}$ unique 4-fold states per length ($8{,}886{,}807{,}132$ total states at $0.41$--$0.84\,\mathrm{Geval/s}$) without discovering any additional record beyond the cross-length-seeded funnels. Exact inspection of the 1-flip neighborhoods around $N = 116$ ($E = 802$) and $N = 123$ ($E = 893$) illustrates the steepness of these traps: 1-flip neighbors incur energy penalties of $+68$ to $+724$ (median $+408$, mean $+405.79$) at $N = 116$ and $+200$ to $+656$ (median $+408$, mean $+425.95$) at $N = 123$. Heuristically, even $5.87\times 10^{8}$ unique states cover only a fraction of the Hamming ball of radius $5$--$6$ ($\binom{120}{6} > 3.6\times 10^{9}$), helping explain why purely local flooding around an incumbent cannot cross a $\sim 45$-bit barrier.
+In the controlled $N = 68$ ablation ($30\,\mathrm{s}$ cutoff, identical seeds), disabling $D_4$ alignment before single-point crossover solved 5 of 5 seeds in $\{4.87, 12.57, 19.21, 20.97, 23.09\}\,\mathrm{s}$ (median $19.21\,\mathrm{s}$, $4.98\,\mathrm{Geval/s}$), whereas enabling $D_4$ alignment reduced success to 3 of 5 seeds ($\{0.84, 3.41, 28.57\}\,\mathrm{s}$, with two censored runs at $E = 262$ and $E = 274$ after $30.01\,\mathrm{s}$; median $28.57\,\mathrm{s}$, $4.94\,\mathrm{Geval/s}$). Because raw evaluation rates differ by $<1\%$, the degradation is consistent with accelerated diversity loss caused by parent alignment.
 
-\paragraph{Skew-symmetric GPU SAW scaling.}
-From random starts, the even-lag skew-symmetric SAW engine solved $L = 119$ ($E = 835$) in $1.37\,\mathrm{s}$ ($2.69\,\mathrm{Geval/s}$) and $L = 123$ ($E = 893$) in $20.51\,\mathrm{s}$ ($2.70\,\mathrm{Geval/s}$), confirming exact even-lag dynamics. Extending to $L \in \{231$, $237$, $241$, $243$, $245$, $247\}$ ($90$--$120\,\mathrm{s}$ per run at $1.59$--$1.60\,\mathrm{Geval/s}$), unconstrained skew-symmetric SAW stalled at $E = 3758$--$4379$ ($F = 6.95$--$7.47$), remaining $640$--$1120$ units above the Table~7 values of~\cite{boskovic2024} ($E = 2963$--$3259$).
+\paragraph{Skew-symmetric SAW scaling.}
+From random starts, the even-lag skew-symmetric SAW engine solved $L = 119$ ($E = 835$) in $1.37\,\mathrm{s}$ ($2.69\,\mathrm{Geval/s}$) and $L = 123$ ($E = 893$) in $20.51\,\mathrm{s}$ ($2.70\,\mathrm{Geval/s}$). On $L \in \{231, 237, 241, 243, 245, 247\}$ ($90$--$120\,\mathrm{s}$ runs, $1.59$--$1.60\,\mathrm{Geval/s}$), unconstrained skew-symmetric search stalled at $E = 3758$--$4379$ ($F = 6.95$--$7.47$), $640$--$1120$ units above Table~7 of~\cite{boskovic2024} ($E = 2963$--$3259$).
 
-\section{Formal Verification in Lean 4}
-To eliminate floating-point errors, bit-order ambiguity, and transcription mistakes, we formalized the spin mapping, aperiodic autocorrelation, integer energy sum, and skew-symmetry predicate in pure Lean~4 core (\texttt{v4.34.1}, zero external dependencies)~\cite{demoura2021}. Eight theorems machine-check the four new world records (including exact length, exact energy, strict inequality against prior Table~II bounds, integer merit-factor lower bounds avoiding floats, and non-skewness of $N = 119$) plus four benchmark witnesses ($N = 66$ at $E = 257$, $N = 68$ at $E = 250$, skew-symmetric $L = 119$ at $E = 835$, and skew-symmetric $L = 123$ at $E = 893$). Because $\mathcal{O}(N^2)$ integer reductions exceed Lean's default kernel recursion limit ($\approx 7{,}000$ multiplications at $N = 119$), each theorem is discharged by compiled native evaluation (\texttt{native\_decide}). Axiom audits confirm zero \texttt{sorryAx} dependencies---relying solely on \texttt{propext}, \texttt{Quot.sound}, and Lean's per-theorem native-evaluation axiom. Every witness is cross-checked independently in exact arbitrary-precision Python integer arithmetic across all eight $D_4$ symmetries, and the $N \in \{108, 114, 118\}$ records additionally pass the unmodified deterministic BeatArXiv verifiers.
+\section{Pure-Kernel Formal Verification in Lean 4}
+To eliminate floating-point arithmetic, bit-order ambiguity, and compiler-trust assumptions, we formalized the spin encoding, signed integer autocorrelation, Bernasconi Hamiltonian, and skew-symmetry predicate over \texttt{List Bool} in pure Lean~4 core (\texttt{v4.34.1}, zero external dependencies)~\cite{demoura2021}. Using a tail-recursive \texttt{Nat} agreement/disagreement accumulator proven equivalent to the signed integer dot product (\texttt{countDiff\_eq\_dotSpin}, \texttt{lag\_cert}), each lag $C_k(S)$ is discharged individually by standard kernel reduction (\texttt{decide}), keeping recursion depth strictly $\mathcal{O}(N)$ per step rather than $\mathcal{O}(N^2)$.
 
-\newpage
+All eight theorems---the four improved bounds of Theorem~\ref{thm:main} (exact length, exact integer energy, strict inequality against Table~II bounds, exact integer merit-factor lower bounds, and non-skewness of $N = 119$) together with the four benchmark witnesses ($N=66$, $N=68$, skew-symmetric $L=119$ and $L=123$)---compile in under $8\,\mathrm{s}$ with zero warnings and depend solely on Lean's standard logical axioms (\texttt{propext}, \texttt{Quot.sound}), with \textbf{zero \texttt{sorry}}, \textbf{zero \texttt{native\_decide}}, and \textbf{zero \texttt{Classical.choice}}. Every witness is additionally cross-checked by independent exact arbitrary-precision Python integer evaluation across all eight $D_4$ symmetries, and the $N \in \{108, 114, 118\}$ witnesses pass the unmodified deterministic BeatArXiv verifiers.
+
 \section{Limitations}
-An honest assessment of our methodology and empirical findings highlights six limitations:
+An honest assessment of our methodology and empirical results notes five limitations:
 \begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-  \item \textbf{Ties on 12 of 16 Table~II instances.} Across $N \in [92, 120]$, our combined cascade and priority-queue pipeline improved only four lengths ($108, 114, 118, 119$) and merely tied the remaining twelve published BKVs of~\cite{zhang2025}.
-  \item \textbf{Seed-discovery attribution.} All four improved sequences were already found upon evaluating 1--2 bit boundary perturbations of adjacent Table~II champions; they were subsequently preserved, not independently rediscovered from random starts, by tabu search and PQ flooding.
-  \item \textbf{Small-sample dispersion on $N = 68$.} Our TTS benchmark and $D_4$-alignment ablation use only $n = 5$ seeds per configuration. Solve times exhibit wide heavy-tailed dispersion ($1.42$--$16.74\,\mathrm{s}$ for the two-flip-polished solver), and two of five $D_4$-aligned runs were right-censored at $30\,\mathrm{s}$. Larger sample sizes across multiple hardware classes would be required for tight confidence intervals.
-  \item \textbf{PQ queue emptying for $N \ge 135$.} Extending unified-memory PQ flooding beyond $N = 120$ with a fixed energy-window budget of $900$ explored $394.6\text{M}$--$439.4\text{M}$ states in $45\,\mathrm{s}$ for $N \in [121, 133]$, but exhausted the energy-bounded queue prematurely for $N \in \{135, 139, 141, 143\}$, terminating in $0.03$--$0.13\,\mathrm{s}$ after only $0.10\text{M}$--$0.41\text{M}$ unique states.
-  \item \textbf{Unconstrained skew-SAW scaling wall.} Without restriction-class partitioning or multi-armed-bandit prioritization~\cite{psenicnik2025,psenicnik2026}, our GPU skew-symmetric SAW engine failed to approach published best-known values on $L \in [231, 247]$, consistent with steep exponential scaling.
-  \item \textbf{Lean~4 \texttt{native\_decide} trust base.} Discharging theorems via \texttt{native\_decide} trusts the Lean~4 compiler and runtime rather than only the minimal logical kernel (introducing the \texttt{native\_decide} / \texttt{Lean.ofReduceBool} trust assumption). We mitigate this risk by pairing Lean~4 certificates with independent exact Python integer checks and unmodified upstream BeatArXiv verifiers.
+  \item \textbf{Ties on 12 of 16 Table~II instances.} Across $N \in [92, 120]$, our pipeline improved four lengths ($108, 114, 118, 119$) and tied the remaining twelve published BKVs of~\cite{zhang2025}.
+  \item \textbf{Boundary-perturbation provenance.} All four improved sequences were obtained directly from 1--2 bit boundary edits of adjacent Table~II champions; subsequent tabu search and PQ flooding verified local stability and preserved them, rather than rediscovering them from random initializations.
+  \item \textbf{Small-sample dispersion on $N = 68$.} The TTS benchmark and $D_4$-alignment ablation use $n = 5$ seeds per configuration, displaying heavy-tailed dispersion ($1.42$--$16.74\,\mathrm{s}$ for the two-flip-polished solver) and two right-censored runs at $30\,\mathrm{s}$ under $D_4$ alignment.
+  \item \textbf{Fixed-window PQ exhaustion for $N \ge 135$.} Extending unified-memory PQ flooding beyond $N = 120$ with a fixed energy window of $900$ explored $394.6\text{M}$--$439.4\text{M}$ states in $45\,\mathrm{s}$ for $N \in [121, 133]$, but exhausted the bounded queue prematurely for $N \in \{135, 139, 141, 143\}$ ($0.03$--$0.13\,\mathrm{s}$, $0.10\text{M}$--$0.41\text{M}$ states).
+  \item \textbf{Unconstrained skew-SAW scaling wall.} Without restriction-class partitioning or bandit prioritization~\cite{psenicnik2025,psenicnik2026}, unconstrained skew-symmetric SAW does not approach published values on $L \in [231, 247]$, consistent with steep exponential scaling.
 \end{enumerate}
 
 \section*{AI Assistance Disclosure}
-AI-assisted tooling (Antigravity) was used to support literature organization, search orchestration, drafting of CUDA, Python, and Lean~4 implementation code, verification automation, and prose editing. All research objectives, experimental designs, mathematical checks, artifact reviews, and final scientific claims were directed, verified, and approved by the author, Andr\'es Ram\'irez Mart\'in, who assumes full responsibility for the contents of this manuscript and the accompanying public repository.
+AI-assisted tooling (Antigravity) supported literature organization, search orchestration, drafting of CUDA, Python, and Lean~4 code, verification automation, and prose editing. All research objectives, experimental designs, mathematical checks, artifact audits, and final scientific claims were directed, verified, and approved by the author, Andr\'es Ram\'irez Mart\'in, who assumes full responsibility for this manuscript and the accompanying public repository.
 
 \section*{Code Availability and Acknowledgments}
-All CUDA solvers, exact Python verifiers, reproduction scripts, raw JSON benchmark logs, vector figures, and Lean~4 proofs are publicly available at our GitHub repository: \url{https://github.com/anramir/bernasconi-labs-gpu}. Source code is licensed under Apache-2.0; the manuscript, figures, and sequence witnesses are licensed under CC-BY-4.0. We gratefully acknowledge the baseline sequence witnesses published by Zhang et al.~\cite{zhang2025}, the open \texttt{borkob/git\_labs} sequence archive, and the BeatArXiv deterministic verification suite.
+All CUDA solvers, exact Python verifiers, reproduction scripts, raw JSON logs, vector figures, and pure-kernel Lean~4 proofs are publicly available at:\par\noindent\url{https://github.com/anramir/bernasconi-labs-gpu}\par\noindent(source code under Apache-2.0; manuscript, figures, and sequence witnesses under CC-BY-4.0). We gratefully acknowledge the baseline sequence witnesses published by Zhang et al.~\cite{zhang2025}, the open \texttt{borkob/git\_labs} sequence archive, and the BeatArXiv deterministic verification suite.
 
 \begin{thebibliography}{17}
 \footnotesize
@@ -296,7 +305,7 @@ All CUDA solvers, exact Python verifiers, reproduction scripts, raw JSON benchma
 \bibitem{boskovic2024} B.~Bo\v{s}kovi\'c, J.~Herzog, and J.~Brest, ``Parallel self-avoiding walks for a low-autocorrelation binary sequences problem,'' \textit{J.\ Comput.\ Sci.}\ \textbf{77}, 102260 (2024), \texttt{arXiv:2210.15962}.
 \bibitem{psenicnik2025} B.~P\v{s}eni\v{c}nik, R.~Mlinari\v{c}, J.~Brest, and B.~Bo\v{s}kovi\'c, ``Dual-step optimization for binary sequences with high merit factors,'' \textit{Digit.\ Signal Process.}\ \textbf{165}, 105316 (2025), \texttt{arXiv:2409.07222}.
 \bibitem{zhang2025} Z.~Zhang, J.~Shen, N.~Kumar, and M.~Pistoia, ``New improvements in solving large LABS instances using massively parallelizable memetic tabu search,'' \texttt{arXiv:2504.00987v2} (2025).
-\bibitem{psenicnik2026} B.~P\v{s}eni\v{c}nik, B.~Bo\v{s}kovi\'c, J.~Popi\'c, and J.~Brest, ``Prioritizing search space regions in the low autocorrelation binary sequences problem,'' \texttt{arXiv:2607.09688} (2026).
+\bibitem{psenicnik2026} B.~P\v{s}eni\v{c}nik, B.~Bo\v{s}kovi\'c, J.~Popi\v{c}, and J.~Brest, ``Prioritizing search space regions in the low autocorrelation binary sequences problem,'' \texttt{arXiv:2607.09688} (2026).
 \end{thebibliography}
 
 \end{document}

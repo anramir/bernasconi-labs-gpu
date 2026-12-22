@@ -326,7 +326,7 @@ def fig3_gb10_ablation() -> None:
     ax2.set_xlabel("Throughput ($10^9$ evals/s)")
     ax2.set_xlim(0, 6.2)
     ax2.grid(True, axis="x", linestyle=":", alpha=0.65)
-    ax2.set_title("(b) Sustained GB10 throughput", fontsize=9.2, pad=5)
+    ax2.set_title("(b) Sustained GPU throughput", fontsize=9.2, pad=5)
 
     fig.tight_layout(pad=0.6, w_pad=0.9)
     _save_both(fig, "fig3_gb10_ablation")
